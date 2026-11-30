@@ -69,7 +69,7 @@ export function AdminLoginPage() {
           <form className="admin-login__card" onSubmit={sendCode}>
             <span className="eyebrow">Secure staff access</span>
             <h2>Welcome back.</h2>
-            <p>Choose your hotel phone number. We’ll send a one-time sign-in code to both hotel phones.</p>
+            <p>Choose your hotel phone number. We’ll email a one-time sign-in code to the hotel inbox.</p>
             <label className="field"><span>Hotel phone number</span><div className="input-with-icon"><Phone size={17} /><select value={phone} onChange={(event) => setPhone(event.target.value)} autoComplete="tel" required><option value="+94769716121">+94 76 971 6121</option><option value="+94770805462">+94 77 080 5462</option></select></div></label>
             {error && <div className="form-error" role="alert">{error}</div>}
             <button className="button button--gold button--full" disabled={loading}>{loading ? <><LoaderCircle className="spin" size={17} /> Sending code…</> : <>Send sign-in code <ArrowRight size={17} /></>}</button>
@@ -78,10 +78,10 @@ export function AdminLoginPage() {
         ) : (
           <form className="admin-login__card" onSubmit={submitCode}>
             <button type="button" className="admin-login__back" onClick={() => { setStep('phone'); setCode(''); setError('') }}><ArrowLeft size={15} /> Change number</button>
-            <span className="eyebrow">Check your phones</span>
+            <span className="eyebrow">Check the hotel inbox</span>
             <h2>Enter your code.</h2>
-            <p>{message || 'A six-digit sign-in code was sent to both hotel phones.'}</p>
-            {previewCode && <div className="otp-preview"><KeyRound size={18} /><div><strong>Local preview code</strong><span>{previewCode}</span><small>Shown only while SMS is in safe dry-run mode.</small></div></div>}
+            <p>{message || 'A six-digit sign-in code was emailed to the hotel inbox.'}</p>
+            {previewCode && <div className="otp-preview"><KeyRound size={18} /><div><strong>Local preview code</strong><span>{previewCode}</span><small>Shown only while notifications are in safe dry-run mode.</small></div></div>}
             <label className="field"><span>Six-digit code</span><input className="otp-input" value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required placeholder="000000" autoFocus /></label>
             {error && <div className="form-error" role="alert">{error}</div>}
             <button className="button button--gold button--full" disabled={loading || code.length !== 6}>{loading ? <><LoaderCircle className="spin" size={17} /> Verifying…</> : <>Open dashboard <ArrowRight size={17} /></>}</button>

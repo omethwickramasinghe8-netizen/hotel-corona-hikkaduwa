@@ -57,7 +57,7 @@ interface DashboardPayload {
   rooms: Room[]
   reviews: Review[]
   notifications: Notification[]
-  notificationStatus: { mode: 'live' | 'dry-run'; configured: boolean; recipients: string[] }
+  notificationStatus: { mode: 'live' | 'dry-run'; configured: boolean; recipients: string[]; email?: string }
   settings: SiteSettings
   discounts: Discount[]
   guests: AdminGuest[]
@@ -226,7 +226,7 @@ export function AdminDashboardPage() {
     try {
       await api(`/api/admin/reservations/${reservation.id}/notify`, { method: 'POST' })
       await loadDashboard()
-      notify(`SMS notification re-queued for ${reservation.code}.`)
+      notify(`Email notification re-queued for ${reservation.code}.`)
     } catch (reason) {
       setError(getApiError(reason))
     } finally {
@@ -442,7 +442,7 @@ export function AdminDashboardPage() {
     { id: 'discounts', label: 'Discounts', icon: Tag },
     { id: 'guests', label: 'Guests', icon: Users },
     { id: 'reviews', label: 'Guest reviews', icon: Star },
-    { id: 'notifications', label: 'SMS alerts', icon: BellRing },
+    { id: 'notifications', label: 'Email alerts', icon: BellRing },
   ]
 
   return (
@@ -557,9 +557,9 @@ export function AdminDashboardPage() {
 
               {tab === 'notifications' && (
                 <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
-                  <div className="admin-page-heading"><div><span className="eyebrow">Guest communication</span><h1>SMS alerts</h1><p>Reservation, cancellation and staff OTP alerts to both hotel numbers.</p></div></div>
-                  <div className="notification-status-card"><span className={`notification-status-card__icon ${data.notificationStatus.mode === 'live' ? 'is-live' : ''}`}><BellRing size={26} /></span><div><h2>{data.notificationStatus.mode === 'live' ? 'Live SMS delivery is active' : 'Preview mode is active'}</h2><p>{data.notificationStatus.mode === 'live' ? 'Twilio credentials are configured. New reservations trigger real SMS messages.' : 'Messages are saved in the alert history below. Add Twilio credentials to the server environment to enable real SMS delivery.'}</p><div>{data.notificationStatus.recipients.map((recipient) => <span key={recipient}><Phone size={14} /> {recipient}</span>)}</div></div></div>
-                  <div className="admin-table-wrap"><table className="admin-table notification-table"><thead><tr><th>Sent at</th><th>Type</th><th>Reservation</th><th>Recipient</th><th>Status</th><th>Message</th></tr></thead><tbody>{data.notifications.map((notification) => <tr key={notification.id}><td>{new Date(notification.createdAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td><td>{notification.type.replace('-', ' ')}</td><td><strong>{notification.reservationCode || 'Staff access'}</strong></td><td>{notification.recipient}</td><td><span className={`notification-status notification-status--${notification.status}`}>{notification.status}</span></td><td><details><summary>View message</summary><p>{notification.body}</p>{notification.error && <small className="notification-error">{notification.error}</small>}</details></td></tr>)}</tbody></table>{data.notifications.length === 0 && <div className="admin-empty">No SMS alerts yet. Create a reservation to see the notification flow.</div>}</div>
+                  <div className="admin-page-heading"><div><span className="eyebrow">Guest communication</span><h1>Email alerts</h1><p>Reservation, cancellation and staff OTP alerts to the hotel inbox.</p></div></div>
+                  <div className="notification-status-card"><span className={`notification-status-card__icon ${data.notificationStatus.mode === 'live' ? 'is-live' : ''}`}><BellRing size={26} /></span><div><h2>{data.notificationStatus.mode === 'live' ? 'Live email delivery is active' : 'Preview mode is active'}</h2><p>{data.notificationStatus.mode === 'live' ? 'Brevo email is configured. New reservations trigger real email alerts to the hotel inbox.' : 'Messages are saved in the alert history below. Add Brevo email credentials to the server environment to enable real delivery.'}</p><div>{data.notificationStatus.email ? <span><Mail size={14} /> {data.notificationStatus.email}</span> : data.notificationStatus.recipients.map((recipient) => <span key={recipient}><Phone size={14} /> {recipient}</span>)}</div></div></div>
+                  <div className="admin-table-wrap"><table className="admin-table notification-table"><thead><tr><th>Sent at</th><th>Type</th><th>Reservation</th><th>Recipient</th><th>Status</th><th>Message</th></tr></thead><tbody>{data.notifications.map((notification) => <tr key={notification.id}><td>{new Date(notification.createdAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td><td>{notification.type.replace('-', ' ')}</td><td><strong>{notification.reservationCode || 'Staff access'}</strong></td><td>{notification.recipient}</td><td><span className={`notification-status notification-status--${notification.status}`}>{notification.status}</span></td><td><details><summary>View message</summary><p>{notification.body}</p>{notification.error && <small className="notification-error">{notification.error}</small>}</details></td></tr>)}</tbody></table>{data.notifications.length === 0 && <div className="admin-empty">No email alerts yet. Create a reservation to see the notification flow.</div>}</div>
                 </motion.div>
               )}
             </>
@@ -576,7 +576,7 @@ export function AdminDashboardPage() {
               <div className="reservation-modal__grid"><div><span><Users size={16} /> Guest</span><strong>{selectedReservation.guestName}</strong><a href={`mailto:${selectedReservation.guestEmail}`}><Mail size={14} /> {selectedReservation.guestEmail}</a><a href={`tel:${selectedReservation.guestPhone}`}><Phone size={14} /> {selectedReservation.guestPhone}</a></div><div><span><CalendarDays size={16} /> Check-in</span><strong>{prettyDate(selectedReservation.checkIn, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</strong><p>From {data?.settings.checkIn || '11:00'}</p></div><div><span><CalendarDays size={16} /> Check-out</span><strong>{prettyDate(selectedReservation.checkOut, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</strong><p>By {data?.settings.checkOut || '11:00'} · {selectedReservation.nights} nights</p></div><div><span><CircleDollarSign size={16} /> Payment</span><strong>{formatLKR(selectedReservation.total)}</strong><p>{formatLKR(selectedReservation.nightlyRate)} × {selectedReservation.nights} nights</p>{selectedReservation.discountPercent > 0 && <p>{selectedReservation.discountPercent}% discount applied</p>}<p>Pay at hotel</p></div><div><span><ShieldCheck size={16} /> Passport / ID</span><strong>{selectedReservation.passportNumber}</strong><p>{selectedReservation.country}</p></div><div><span><MapPin size={16} /> Room</span><strong>{selectedReservation.roomName}</strong><p>{selectedReservation.adults + selectedReservation.children} guests</p><p>Requested {new Date(selectedReservation.createdAt).toLocaleDateString('en-GB')}</p></div></div>
               {selectedReservation.notes && <div className="reservation-modal__notes"><strong>Guest notes</strong><p>{selectedReservation.notes}</p></div>}
               {selectedReservation.cancellationMessage && <div className="reservation-modal__notes"><strong>Message sent to guest</strong><p>{selectedReservation.cancellationMessage}</p></div>}
-              <div className="reservation-modal__actions">{selectedReservation.status === 'pending' && <button className="button button--dark button--small" onClick={() => void updateStatus(selectedReservation, 'confirmed')} disabled={actionId === selectedReservation.id}><Check size={15} /> Confirm</button>}{selectedReservation.status === 'confirmed' && <button className="button button--dark button--small" onClick={() => void updateStatus(selectedReservation, 'completed')}><Check size={15} /> Complete stay</button>}{['pending', 'confirmed'].includes(selectedReservation.status) && <button className="button button--danger button--small" onClick={() => openCancel(selectedReservation)}><X size={15} /> Cancel & message</button>}<button className="button button--outline button--small" onClick={() => void resendNotification(selectedReservation)} disabled={actionId === selectedReservation.id}><Send size={15} /> Resend hotel SMS</button></div>
+              <div className="reservation-modal__actions">{selectedReservation.status === 'pending' && <button className="button button--dark button--small" onClick={() => void updateStatus(selectedReservation, 'confirmed')} disabled={actionId === selectedReservation.id}><Check size={15} /> Confirm</button>}{selectedReservation.status === 'confirmed' && <button className="button button--dark button--small" onClick={() => void updateStatus(selectedReservation, 'completed')}><Check size={15} /> Complete stay</button>}{['pending', 'confirmed'].includes(selectedReservation.status) && <button className="button button--danger button--small" onClick={() => openCancel(selectedReservation)}><X size={15} /> Cancel & message</button>}<button className="button button--outline button--small" onClick={() => void resendNotification(selectedReservation)} disabled={actionId === selectedReservation.id}><Send size={15} /> Resend hotel email</button></div>
             </motion.div>
           </motion.div>
         )}
@@ -584,7 +584,7 @@ export function AdminDashboardPage() {
           <motion.div className="modal-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setCancelTarget(null)}>
             <motion.form className="modal-card" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} onSubmit={submitCancellation} onClick={(event) => event.stopPropagation()}>
               <button type="button" className="modal-card__close" onClick={() => setCancelTarget(null)} aria-label="Close"><X size={20} /></button>
-              <span className="eyebrow">Cancel reservation</span><h3>Cancel {cancelTarget.code}?</h3><p>The guest will receive your message by SMS. In preview mode it is safely logged instead of sent.</p>
+              <span className="eyebrow">Cancel reservation</span><h3>Cancel {cancelTarget.code}?</h3><p>The guest will receive your message by email. In preview mode it is safely logged instead of sent.</p>
               <label className="field"><span>Message to guest</span><textarea value={cancelForm.message} onChange={(event) => setCancelForm({ ...cancelForm, message: event.target.value })} rows={5} minLength={5} maxLength={500} required /></label>
               <label className="toggle-field"><input type="checkbox" checked={cancelForm.blockGuest} onChange={(event) => setCancelForm({ ...cancelForm, blockGuest: event.target.checked })} /><span /> Block this guest from future bookings</label>
               {cancelForm.blockGuest && <label className="field"><span>Block reason</span><input value={cancelForm.blockReason} onChange={(event) => setCancelForm({ ...cancelForm, blockReason: event.target.value })} placeholder="Reason visible to staff only" /></label>}

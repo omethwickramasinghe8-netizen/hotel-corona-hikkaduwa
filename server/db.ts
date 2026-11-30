@@ -2,11 +2,35 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import bcrypt from 'bcryptjs'
+import { neon } from '@neondatabase/serverless'
 import type { Database, Reservation, SiteSettings } from './types'
 
 const dbFile = process.env.DB_FILE || path.resolve('data/database.json')
+const sql = process.env.DATABASE_URL ? neon(process.env.DATABASE_URL) : null
+let remoteReady = false
 let database: Database | null = null
 let writeQueue: Promise<unknown> = Promise.resolve()
+
+async function ensureRemote() {
+  if (!sql || remoteReady) return
+  await sql`CREATE TABLE IF NOT EXISTS app_state (id integer PRIMARY KEY, data jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())`
+  remoteReady = true
+}
+
+async function loadStored(): Promise<Database | null> {
+  if (sql) {
+    await ensureRemote()
+    const rows = await sql`SELECT data FROM app_state WHERE id = 1`
+    return rows.length ? (rows[0].data as Database) : null
+  }
+  try {
+    const raw = await readFile(dbFile, 'utf8')
+    return JSON.parse(raw) as Database
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+    throw error
+  }
+}
 
 const iso = (date: Date) => date.toISOString().slice(0, 10)
 const addDays = (date: Date, days: number) => {
@@ -103,79 +127,84 @@ async function seedDatabase(): Promise<Database> {
         status: 'pending', source: 'website', createdAt: new Date(now.getTime() - 2 * 3600000).toISOString(),
       },
     ],
-    notifications: reservations.slice(0, 2).flatMap((reservation) => ['+94769716121', '+94770805462'].map((recipient) => ({
-      id: randomUUID(), type: 'reservation' as const, reservationId: reservation.id, reservationCode: reservation.code, recipient, channel: 'sms' as const,
+    notifications: reservations.slice(0, 2).map((reservation) => ({
+      id: randomUUID(), type: 'reservation' as const, reservationId: reservation.id, reservationCode: reservation.code,
+      recipient: process.env.NOTIFY_EMAIL || process.env.CONTACT_EMAIL || 'stay@hotelcoronahikkaduwa.lk', channel: 'email' as const,
       status: 'dry-run' as const, body: `Preview notification for ${reservation.code}: ${reservation.guestName}, ${reservation.roomName}, ${reservation.checkIn} to ${reservation.checkOut}.`,
       createdAt: reservation.createdAt,
-    }))),
+    })),
     settings: defaultSettings(),
     discounts: [],
   }
 }
 
 async function persist(next: Database) {
-  await mkdir(path.dirname(dbFile), { recursive: true })
-  const temp = `${dbFile}.${process.pid}.tmp`
-  await writeFile(temp, JSON.stringify(next, null, 2), 'utf8')
-  await rename(temp, dbFile)
+  if (sql) {
+    await ensureRemote()
+    await sql`INSERT INTO app_state (id, data, updated_at) VALUES (1, ${JSON.stringify(next)}::jsonb, now()) ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`
+  } else {
+    await mkdir(path.dirname(dbFile), { recursive: true })
+    const temp = `${dbFile}.${process.pid}.tmp`
+    await writeFile(temp, JSON.stringify(next, null, 2), 'utf8')
+    await rename(temp, dbFile)
+  }
   database = next
 }
 
 export async function initializeDatabase() {
   if (database) return database
-  try {
-    const raw = await readFile(dbFile, 'utf8')
-    database = JSON.parse(raw) as Database
-    let migrated = false
-    if (!Array.isArray(database.reviews)) {
-      database.reviews = []
-      migrated = true
-    }
-    if (!database.settings) {
-      database.settings = defaultSettings()
-      migrated = true
-    }
-    if (!Array.isArray(database.discounts)) {
-      database.discounts = []
-      migrated = true
-    }
-    for (const user of database.users) {
-      if (typeof user.blocked !== 'boolean') {
-        user.blocked = false
-        migrated = true
-      }
-    }
-    for (const reservation of database.reservations) {
-      if (typeof reservation.passportNumber !== 'string') {
-        reservation.passportNumber = 'Not provided'
-        migrated = true
-      }
-      if (typeof reservation.originalNightlyRate !== 'number') {
-        reservation.originalNightlyRate = reservation.nightlyRate
-        migrated = true
-      }
-      if (typeof reservation.discountPercent !== 'number') {
-        reservation.discountPercent = 0
-        migrated = true
-      }
-    }
-    for (const notification of database.notifications) {
-      if (!notification.type) {
-        notification.type = 'reservation'
-        migrated = true
-      }
-    }
-    const adminEmail = (process.env.ADMIN_EMAIL || 'admin@hotelcorona.lk').toLowerCase()
-    if (!database.users.some((user) => user.role === 'admin' && user.email === adminEmail)) {
-      database.users.push({ id: randomUUID(), name: 'Hotel Admin', email: adminEmail, phone: '+94770805462', role: 'admin', passwordHash: '', blocked: false, createdAt: new Date().toISOString() })
-      migrated = true
-    }
-    if (migrated) await persist(database)
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+  const stored = await loadStored()
+  if (!stored) {
     database = await seedDatabase()
     await persist(database)
+    return database
   }
+  database = stored
+  let migrated = false
+  if (!Array.isArray(database.reviews)) {
+    database.reviews = []
+    migrated = true
+  }
+  if (!database.settings) {
+    database.settings = defaultSettings()
+    migrated = true
+  }
+  if (!Array.isArray(database.discounts)) {
+    database.discounts = []
+    migrated = true
+  }
+  for (const user of database.users) {
+    if (typeof user.blocked !== 'boolean') {
+      user.blocked = false
+      migrated = true
+    }
+  }
+  for (const reservation of database.reservations) {
+    if (typeof reservation.passportNumber !== 'string') {
+      reservation.passportNumber = 'Not provided'
+      migrated = true
+    }
+    if (typeof reservation.originalNightlyRate !== 'number') {
+      reservation.originalNightlyRate = reservation.nightlyRate
+      migrated = true
+    }
+    if (typeof reservation.discountPercent !== 'number') {
+      reservation.discountPercent = 0
+      migrated = true
+    }
+  }
+  for (const notification of database.notifications) {
+    if (!notification.type) {
+      notification.type = 'reservation'
+      migrated = true
+    }
+  }
+  const adminEmail = (process.env.ADMIN_EMAIL || 'admin@hotelcorona.lk').toLowerCase()
+  if (!database.users.some((user) => user.role === 'admin' && user.email === adminEmail)) {
+    database.users.push({ id: randomUUID(), name: 'Hotel Admin', email: adminEmail, phone: '+94770805462', role: 'admin', passwordHash: '', blocked: false, createdAt: new Date().toISOString() })
+    migrated = true
+  }
+  if (migrated) await persist(database)
   return database
 }
 

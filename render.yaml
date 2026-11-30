@@ -2,7 +2,7 @@ services:
   - type: web
     name: hotel-corona-hikkaduwa
     runtime: node
-    plan: 1c-2g
+    plan: free
     region: singapore
     branch: main
     domains:
@@ -10,10 +10,6 @@ services:
     buildCommand: npm ci && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
-    disk:
-      name: hotel-corona-data
-      mountPath: /app/data
-      sizeGB: 1
     envVars:
       - key: NODE_ENV
         value: production
@@ -23,6 +19,8 @@ services:
         value: '4000'
       - key: DB_FILE
         value: /app/data/database.json
+      - key: DATABASE_URL
+        sync: false
       - key: CLIENT_ORIGIN
         value: https://www.hotelcoronahikkaduwa.lk
       - key: ADMIN_EMAIL
@@ -33,9 +31,9 @@ services:
         generateValue: true
       - key: NOTIFICATIONS_MODE
         value: dry-run
-      - key: TWILIO_ACCOUNT_SID
+      - key: BREVO_API_KEY
         sync: false
-      - key: TWILIO_AUTH_TOKEN
+      - key: NOTIFY_EMAIL
         sync: false
-      - key: TWILIO_FROM_NUMBER
+      - key: NOTIFY_FROM_EMAIL
         sync: false

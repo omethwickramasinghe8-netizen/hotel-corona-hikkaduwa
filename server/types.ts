@@ -109,11 +109,12 @@ export interface Notification {
   reservationId?: string
   reservationCode?: string
   recipient: string
-  channel: 'sms'
+  channel: 'sms' | 'email'
   status: 'sent' | 'dry-run' | 'failed'
   body: string
   error?: string
   providerSid?: string
+  providerId?: string
   createdAt: string
 }
 

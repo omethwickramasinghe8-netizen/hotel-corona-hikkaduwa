@@ -719,7 +719,7 @@ export async function startServer() {
   const port = Number(process.env.PORT || 4000)
   app.listen(port, '0.0.0.0', () => {
     console.log(`Hotel Corona API ready at http://localhost:${port}`)
-    console.log(`SMS alerts: ${notificationStatus().mode}`)
+    console.log(`Email alerts: ${notificationStatus().mode}`)
   })
 }
 

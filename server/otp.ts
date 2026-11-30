@@ -1,6 +1,6 @@
 import { createHash, randomInt, timingSafeEqual } from 'node:crypto'
 import { getDatabase } from './db'
-import { notificationRecipients, notificationStatus, sendSmsMessages } from './notifications'
+import { hotelInbox, notificationStatus, sendEmailMessages } from './notifications'
 
 const OTP_TTL_MS = 5 * 60 * 1000
 const RESEND_COOLDOWN_MS = 45 * 1000
@@ -45,25 +45,26 @@ function pruneExpired() {
 async function deliverOtp(code: string, phone: string) {
   const { mode } = notificationStatus()
   const body = `Hotel Corona admin sign-in code: ${code}. It expires in 5 minutes. Never share this code.`
-  const messages = notificationRecipients.map((recipient) => ({
-    recipient,
+  const messages = [{
+    recipient: hotelInbox(),
+    subject: 'Hotel Corona admin sign-in code',
     body,
-    dryRunBody: `Preview admin sign-in code generated for ${phone}. No real SMS was sent.`,
-    storedBody: 'Hotel Corona admin sign-in code sent to this hotel phone. The code expires in 5 minutes and is not stored.',
+    dryRunBody: `Preview admin sign-in code generated for ${phone}. No real email was sent.`,
+    storedBody: 'Hotel Corona admin sign-in code sent to the hotel email. The code expires in 5 minutes and is not stored.',
     type: 'otp' as const,
-  }))
+  }]
 
   if (mode === 'dry-run') {
     if (process.env.NODE_ENV === 'production') {
-      throw new OtpError('SMS sign-in is not configured. Contact the hotel administrator before enabling staff access.', 503)
+      throw new OtpError('Email sign-in is not configured. Contact the hotel administrator before enabling staff access.', 503)
     }
-    await sendSmsMessages(messages)
+    await sendEmailMessages(messages)
     return { mode, previewCode: code }
   }
 
-  const records = await sendSmsMessages(messages)
+  const records = await sendEmailMessages(messages)
   if (records.some((record) => record.status !== 'sent')) {
-    throw new OtpError('The sign-in code could not be sent to both hotel phones. Please call the hotel or try again shortly.', 502)
+    throw new OtpError('The sign-in code could not be emailed to the hotel. Please try again shortly.', 502)
   }
   return { mode }
 }
@@ -73,7 +74,7 @@ export async function requestAdminOtp(rawPhone: string) {
   const admin = getDatabase().users.find((user) => user.role === 'admin')
   const { mode } = notificationStatus()
   const genericResponse = {
-    message: 'If this is a registered hotel phone, a six-digit sign-in code has been sent to both hotel phones.',
+    message: 'If this is a registered hotel phone, a six-digit sign-in code has been emailed to the hotel inbox.',
     expiresIn: OTP_TTL_MS / 1000,
     mode,
   }

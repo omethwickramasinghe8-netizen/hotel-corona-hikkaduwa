@@ -4,8 +4,9 @@ import type { Notification, Reservation } from './types'
 
 export const notificationRecipients = ['+94769716121', '+94770805462'] as const
 
-export function hotelInbox() {
-  return process.env.NOTIFY_EMAIL || process.env.CONTACT_EMAIL || 'stay@hotelcoronahikkaduwa.lk'
+export function hotelInboxes(): string[] {
+  const raw = process.env.NOTIFY_EMAIL || process.env.CONTACT_EMAIL || 'stay@hotelcoronahikkaduwa.lk'
+  return raw.split(',').map((entry) => entry.trim()).filter(Boolean)
 }
 
 export function notificationStatus() {
@@ -95,14 +96,14 @@ export function reservationMessage(reservation: Reservation) {
 }
 
 export async function sendReservationNotifications(reservation: Reservation) {
-  return sendEmailMessages([{
-    recipient: hotelInbox(),
+  return sendEmailMessages(hotelInboxes().map((recipient) => ({
+    recipient,
     subject: `New reservation ${reservation.code} — ${reservation.guestName}`,
     body: reservationMessage(reservation),
-    type: 'reservation',
+    type: 'reservation' as const,
     reservationId: reservation.id,
     reservationCode: reservation.code,
-  }])
+  })))
 }
 
 export async function sendCancellationNotifications(reservation: Reservation, guestMessage: string) {
@@ -123,14 +124,14 @@ export async function sendCancellationNotifications(reservation: Reservation, gu
     'Please call +94 76 971 6121 if you need help.',
   ].join('\n')
 
-  const messages: EmailMessage[] = [{
-    recipient: hotelInbox(),
+  const messages: EmailMessage[] = hotelInboxes().map((recipient) => ({
+    recipient,
     subject: `Reservation cancelled ${reservation.code} — ${reservation.guestName}`,
     body: hotelBody,
-    type: 'reservation',
+    type: 'reservation' as const,
     reservationId: reservation.id,
     reservationCode: reservation.code,
-  }]
+  }))
   if (reservation.guestEmail) {
     messages.push({
       recipient: reservation.guestEmail,

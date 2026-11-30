@@ -129,7 +129,7 @@ async function seedDatabase(): Promise<Database> {
     ],
     notifications: reservations.slice(0, 2).map((reservation) => ({
       id: randomUUID(), type: 'reservation' as const, reservationId: reservation.id, reservationCode: reservation.code,
-      recipient: process.env.NOTIFY_EMAIL || process.env.CONTACT_EMAIL || 'stay@hotelcoronahikkaduwa.lk', channel: 'email' as const,
+      recipient: (process.env.NOTIFY_EMAIL || process.env.CONTACT_EMAIL || 'stay@hotelcoronahikkaduwa.lk').split(',')[0].trim(), channel: 'email' as const,
       status: 'dry-run' as const, body: `Preview notification for ${reservation.code}: ${reservation.guestName}, ${reservation.roomName}, ${reservation.checkIn} to ${reservation.checkOut}.`,
       createdAt: reservation.createdAt,
     })),

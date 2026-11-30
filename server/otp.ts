@@ -1,6 +1,6 @@
 import { createHash, randomInt, timingSafeEqual } from 'node:crypto'
 import { getDatabase } from './db'
-import { hotelInbox, notificationStatus, sendEmailMessages } from './notifications'
+import { hotelInboxes, notificationStatus, sendEmailMessages } from './notifications'
 
 const OTP_TTL_MS = 5 * 60 * 1000
 const RESEND_COOLDOWN_MS = 45 * 1000
@@ -45,14 +45,14 @@ function pruneExpired() {
 async function deliverOtp(code: string, phone: string) {
   const { mode } = notificationStatus()
   const body = `Hotel Corona admin sign-in code: ${code}. It expires in 5 minutes. Never share this code.`
-  const messages = [{
-    recipient: hotelInbox(),
+  const messages = hotelInboxes().map((recipient) => ({
+    recipient,
     subject: 'Hotel Corona admin sign-in code',
     body,
     dryRunBody: `Preview admin sign-in code generated for ${phone}. No real email was sent.`,
     storedBody: 'Hotel Corona admin sign-in code sent to the hotel email. The code expires in 5 minutes and is not stored.',
     type: 'otp' as const,
-  }]
+  }))
 
   if (mode === 'dry-run') {
     if (process.env.NODE_ENV === 'production') {

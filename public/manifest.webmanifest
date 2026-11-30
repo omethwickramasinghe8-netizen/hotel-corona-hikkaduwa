@@ -1,0 +1,13 @@
+{
+  "name": "Hotel Corona Hikkaduwa",
+  "short_name": "Hotel Corona",
+  "description": "Comfortable stays near Narigama Beach, Hikkaduwa.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7f3ea",
+  "theme_color": "#0b3b3c",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

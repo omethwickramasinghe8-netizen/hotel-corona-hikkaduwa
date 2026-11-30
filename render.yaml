@@ -1,0 +1,41 @@
+services:
+  - type: web
+    name: hotel-corona-hikkaduwa
+    runtime: node
+    plan: 1c-2g
+    region: singapore
+    branch: main
+    domains:
+      - www.hotelcoronahikkaduwa.lk
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    disk:
+      name: hotel-corona-data
+      mountPath: /app/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: '24'
+      - key: PORT
+        value: '4000'
+      - key: DB_FILE
+        value: /app/data/database.json
+      - key: CLIENT_ORIGIN
+        value: https://www.hotelcoronahikkaduwa.lk
+      - key: ADMIN_EMAIL
+        value: admin@hotelcoronahikkaduwa.lk
+      - key: CONTACT_EMAIL
+        value: stay@hotelcoronahikkaduwa.lk
+      - key: JWT_SECRET
+        generateValue: true
+      - key: NOTIFICATIONS_MODE
+        value: dry-run
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_FROM_NUMBER
+        sync: false
